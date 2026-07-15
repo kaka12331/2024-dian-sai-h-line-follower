@@ -1,0 +1,34 @@
+# CCS build output
+Debug/
+Release/
+**/Debug/
+**/Release/
+
+# CCS / Eclipse local
+.settings/
+.launches/
+.metadata/
+RemoteSystemsTempFiles/
+
+# Generated / tools (keep if you want; usually local)
+*.o
+*.d
+*.map
+*.out
+*.xml
+*.opt
+*.mk
+*.dot
+*.genlibs
+*.cmd
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
+
+# Large / redundant docs
+README.html
