@@ -1,6 +1,14 @@
 #include "track.h"
 
 // =========================================================
+// 12 路外侧探头表（左 A1~A3 / 右 A12~A10，均从最外向内）
+// 压线时给超过查表 4.5 的大误差抢急弯：A1/A12=6.0, A2/A11=5.5, A3/A10=5.0
+// =========================================================
+static const uint32_t s_outL_pin[3] = { XUNJI_A1_PIN,  XUNJI_A2_PIN,  XUNJI_A3_PIN  };
+static const uint32_t s_outR_pin[3] = { XUNJI_A12_PIN, XUNJI_A11_PIN, XUNJI_A10_PIN };
+static const float    s_out_err[3]  = { 6.0f, 5.5f, 5.0f };
+
+// =========================================================
 // 初始化参数
 // =========================================================
 void TrackCar_Init(TrackCar_t *car, int baseSpeed, float kp, float ki, float kd) 
@@ -162,6 +170,51 @@ float TrackCar_GetError(TrackCar_t *car)
     }
     
     return car->previous_error;
+}
+
+// =========================================================
+// 12 路原始状态读取：bit11=A1(最左) … bit0=A12(最右)
+// 仅供 empty.c 显示/判空用，与控制误差解耦
+// =========================================================
+uint16_t TrackCar_ReadRaw12(void)
+{
+    static const uint32_t pin[12] = {
+        XUNJI_A1_PIN, XUNJI_A2_PIN, XUNJI_A3_PIN,  XUNJI_A4_PIN,
+        XUNJI_A5_PIN, XUNJI_A6_PIN, XUNJI_A7_PIN,  XUNJI_A8_PIN,
+        XUNJI_A9_PIN, XUNJI_A10_PIN, XUNJI_A11_PIN, XUNJI_A12_PIN,
+    };
+    uint16_t status = 0;
+
+    // 压线(检测到线)输出高电平；模块逻辑相反则在 return 前取反 (~status)&0x0FFF
+    for (int i = 0; i < 12; i++) {
+        if (DL_GPIO_readPins(XUNJI_PORT, pin[i])) {
+            status |= (uint16_t)(1u << (11 - i));  // i=0(A1)→bit11, i=11(A12)→bit0
+        }
+    }
+    return status;
+}
+
+// =========================================================
+// 12 路混合误差
+//   中间 6 路(A4~A9) → 原查表 TrackCar_GetError()，一字不改
+//   外侧 6 路压线    → 给大误差补强(6.0/5.5/5.0)，抢急弯/扩大找线范围
+// =========================================================
+float TrackCar_GetError12(TrackCar_t *car)
+{
+    int onL = 0, onR = 0, li = 0, ri = 0;
+
+    // 从最外向内扫，先命中者优先（线越靠边误差越大）
+    for (int i = 0; i < 3; i++) {
+        if (!onL && DL_GPIO_readPins(XUNJI_PORT, s_outL_pin[i])) { onL = 1; li = i; }
+        if (!onR && DL_GPIO_readPins(XUNJI_PORT, s_outR_pin[i])) { onR = 1; ri = i; }
+    }
+
+    // 左右外侧同时压线 = 横向交叉/起跑线 → 回退查表(全黑→0 直行冲过)
+    if (onL && !onR) { car->previous_error = -s_out_err[li]; return car->previous_error; }
+    if (onR && !onL) { car->previous_error =  s_out_err[ri]; return car->previous_error; }
+
+    // 外侧无有效偏移 → 回退到原 6 路查表（内部读 A4~A9，一字未改）
+    return TrackCar_GetError(car);
 }
 
 // =========================================================

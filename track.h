@@ -41,14 +41,24 @@ void TrackCar_SetMotorRight(int speed);
 void TrackCar_Stop(void);
 
 /**
- * @brief 读取传感器原始状态 (返回 8bit 状态位)
+ * @brief 读取传感器原始状态 (返回 6bit 状态位，中间 A4~A9)
  */
 uint8_t TrackCar_ReadRaw(void);
 
 /**
- * @brief 查表法获取当前赛道误差值
+ * @brief 查表法获取当前赛道误差值 (6 路中间探头)
  */
 float TrackCar_GetError(TrackCar_t *car);
+
+/**
+ * @brief 读 12 路原始状态：返回低 12 位，bit11=A1(最左) … bit0=A12(最右)
+ */
+uint16_t TrackCar_ReadRaw12(void);
+
+/**
+ * @brief 12 路混合误差：中间 A4~A9 走原查表；外侧 6 路压线则给大误差补强
+ */
+float TrackCar_GetError12(TrackCar_t *car);
 
 /**
  * @brief 循迹主运算 (需在主循环或定时器中断中周期性调用)

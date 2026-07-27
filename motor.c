@@ -8,8 +8,8 @@ void Motor_Init(void)
     // 强制启动 PWM 定时器（如果在 SysConfig 中勾选了 Start Timer，此句可省略，但加上更保险）
     DL_Timer_startCounter(PWM_MOTOR_INST);
     
-    // 初始化时确保电机处于停止状态
-    Motor_Stop();
+    /* 待机：方向脚全 0 + PWM 0。不要用 Motor_Stop()（IN 全 1 + 满 PWM 短接刹车，上电会乱动） */
+    Motor_SetSpeed(0, 0);
 }
 
 /**
